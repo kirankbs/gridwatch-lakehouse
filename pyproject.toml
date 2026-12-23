@@ -1,0 +1,75 @@
+[project]
+name = "gridwatch"
+dynamic = ["version"]
+description = "European power grid lakehouse: ingestion, Spark Declarative Pipelines, forecasting and Genie agents on Databricks."
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+license = "Apache-2.0"
+dependencies = []
+
+[project.optional-dependencies]
+# Runs outside Databricks (GitHub Actions); the pipeline wheel must not pull these in.
+producer = [
+  "httpx>=0.28,<0.30",
+  "pydantic>=2.10,<3",
+  "pydantic-settings>=2.7,<3",
+  "databricks-sdk>=0.70,<1",
+]
+
+[project.scripts]
+gridwatch-produce = "gridwatch.producer.cli:main"
+
+[dependency-groups]
+dev = [
+  "pytest>=9,<10",
+  "pytest-cov>=6",
+  "respx>=0.23,<0.24",
+  "ruff>=0.17,<0.18",
+  "pyright>=1.1.400",
+  "pre-commit>=4",
+]
+spark = [
+  # Pinned to the serverless environment's Spark line; bump together with resources/pipelines.
+  "pyspark>=4.2,<4.3",
+]
+
+[build-system]
+requires = ["hatchling>=1.27", "hatch-vcs>=0.4"]
+build-backend = "hatchling.build"
+
+[tool.hatch.version]
+source = "vcs"
+fallback-version = "0.0.0"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/gridwatch"]
+
+[tool.uv]
+default-groups = ["dev"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "PL", "PT", "DTZ", "S", "N", "C4", "TID"]
+ignore = ["PLR0913", "S101"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["PLR2004", "S105", "S106"]
+
+[tool.pyright]
+include = ["src", "tests"]
+pythonVersion = "3.12"
+typeCheckingMode = "strict"
+reportMissingTypeStubs = false
+executionEnvironments = [{ root = "tests", reportPrivateUsage = false }]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+markers = [
+  "spark: needs a local SparkSession",
+  "integration: runs against a real Databricks workspace",
+]
