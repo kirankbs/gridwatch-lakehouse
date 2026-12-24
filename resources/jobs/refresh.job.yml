@@ -1,0 +1,27 @@
+resources:
+  jobs:
+    refresh:
+      name: gridwatch-refresh
+      description: Hourly triggered update of the gridwatch pipeline.
+      max_concurrent_runs: 1
+      queue:
+        enabled: true
+      schedule:
+        # :20 lets the :00/:15 producer runs land first.
+        quartz_cron_expression: "0 20 * * * ?"
+        timezone_id: UTC
+      health:
+        rules:
+          - metric: RUN_DURATION_SECONDS
+            op: GREATER_THAN
+            value: 1800
+      email_notifications:
+        on_failure:
+          - ${var.alert_email}
+        on_duration_warning_threshold_exceeded:
+          - ${var.alert_email}
+      tasks:
+        - task_key: pipeline
+          pipeline_task:
+            pipeline_id: ${resources.pipelines.gridwatch.id}
+            full_refresh: false

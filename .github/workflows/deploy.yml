@@ -1,0 +1,56 @@
+name: deploy
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - databricks.yml
+      - resources/**
+      - src/**
+      - pyproject.toml
+      - uv.lock
+      - .github/workflows/deploy.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # Free Edition runs one pipeline at a time, so deployments and their smoke runs queue.
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  stg:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: stg
+    env:
+      DATABRICKS_HOST: ${{ vars.DATABRICKS_HOST }}
+      DATABRICKS_CLIENT_ID: ${{ vars.DATABRICKS_CLIENT_ID }}
+      DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
+      BUNDLE_VAR_deployer_sp: ${{ vars.DATABRICKS_CLIENT_ID }}
+      BUNDLE_VAR_alert_email: ${{ secrets.ALERT_EMAIL }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: databricks/setup-cli@29d6ef6fff8633171b332ddf59dcf0989cb3c42f # v1.33.0
+      - run: databricks bundle deploy -t stg --auto-approve
+      - name: smoke run
+        run: databricks bundle run refresh -t stg
+
+  prd:
+    needs: stg
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    # Required reviewer on this environment is the promotion gate.
+    environment: prd
+    env:
+      DATABRICKS_HOST: ${{ vars.DATABRICKS_HOST }}
+      DATABRICKS_CLIENT_ID: ${{ vars.DATABRICKS_CLIENT_ID }}
+      DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
+      BUNDLE_VAR_deployer_sp: ${{ vars.DATABRICKS_CLIENT_ID }}
+      BUNDLE_VAR_alert_email: ${{ secrets.ALERT_EMAIL }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: databricks/setup-cli@29d6ef6fff8633171b332ddf59dcf0989cb3c42f # v1.33.0
+      - run: databricks bundle deploy -t prd --auto-approve

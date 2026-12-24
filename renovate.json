@@ -1,0 +1,18 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", "helpers:pinGitHubActionDigests", ":semanticCommits"],
+  "schedule": ["before 6am on monday"],
+  "lockFileMaintenance": { "enabled": true },
+  "packageRules": [
+    {
+      "description": "Moves with the serverless environment, not on its own.",
+      "matchPackageNames": ["pyspark", "databricks/setup-cli"],
+      "enabled": false
+    },
+    {
+      "matchManagers": ["pep621", "pre-commit"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "python tooling"
+    }
+  ]
+}
