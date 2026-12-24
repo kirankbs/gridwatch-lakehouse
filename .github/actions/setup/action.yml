@@ -1,0 +1,23 @@
+name: setup
+description: uv + project env, optionally Java for local Spark.
+inputs:
+  sync-args:
+    description: extra args for uv sync
+    default: ""
+  java:
+    description: install Java 21 for local Spark
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      with:
+        version: "0.14.0"
+        enable-cache: true
+    - if: inputs.java == 'true'
+      uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      with:
+        distribution: temurin
+        java-version: "21"
+    - shell: bash
+      run: uv sync --locked ${{ inputs.sync-args }}
