@@ -24,25 +24,23 @@ resource "github_repository_environment" "this" {
     }
   }
 
-  deployment_branch_policy {
-    protected_branches     = false
-    custom_branch_policies = true
+  # No branch policy on stg: PR runs use refs/pull/<n>/merge, which no branch pattern matches,
+  # and bundle-validate on PRs needs the stg credentials.
+  dynamic "deployment_branch_policy" {
+    for_each = each.value == "stg" ? [] : [1]
+    content {
+      protected_branches     = false
+      custom_branch_policies = true
+    }
   }
 }
 
-# stg validates on PRs from any branch; deploys and the producer only run from main.
 resource "github_repository_environment_deployment_policy" "main_only" {
   for_each = { for e in local.github_environments : e => e if e != "stg" }
 
   repository     = data.github_repository.this.name
   environment    = github_repository_environment.this[each.key].environment
   branch_pattern = "main"
-}
-
-resource "github_repository_environment_deployment_policy" "stg_any" {
-  repository     = data.github_repository.this.name
-  environment    = github_repository_environment.this["stg"].environment
-  branch_pattern = "*"
 }
 
 resource "github_actions_environment_variable" "host" {
