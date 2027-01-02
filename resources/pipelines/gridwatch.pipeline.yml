@@ -1,0 +1,24 @@
+resources:
+  pipelines:
+    gridwatch:
+      name: gridwatch
+      catalog: ${var.catalog}
+      schema: bronze
+      serverless: true
+      channel: CURRENT
+      continuous: false
+      # On sys.path at runtime, so pipeline sources can `import gridwatch.transforms`.
+      root_path: ../../src
+      libraries:
+        - glob:
+            include: ../../src/gridwatch/pipelines/**
+      configuration:
+        gridwatch.catalog: ${var.catalog}
+        gridwatch.landing_root: /Volumes/${var.catalog}/landing/raw
+      notifications:
+        - email_recipients:
+            - ${var.alert_email}
+          alerts:
+            - on-update-fatal-failure
+            - on-update-failure
+            - on-flow-failure

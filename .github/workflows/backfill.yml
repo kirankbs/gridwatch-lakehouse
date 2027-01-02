@@ -1,0 +1,52 @@
+name: backfill
+
+on:
+  workflow_dispatch:
+    inputs:
+      start:
+        description: first day, YYYY-MM-DD
+        required: true
+      end:
+        description: last day, YYYY-MM-DD
+        required: true
+      sources:
+        description: comma-separated, grid and/or weather
+        default: grid,weather
+      chunk_days:
+        description: days per request
+        default: "31"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backfill
+  cancel-in-progress: false
+
+jobs:
+  backfill:
+    runs-on: ubuntu-24.04
+    # 3 years x 5 zones x 2 endpoints at 2 req/min is ~3h; the hosted-runner cap is 6h.
+    timeout-minutes: 350
+    environment: producer
+    env:
+      DATABRICKS_HOST: ${{ vars.DATABRICKS_HOST }}
+      DATABRICKS_CLIENT_ID: ${{ vars.DATABRICKS_CLIENT_ID }}
+      DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
+      GRIDWATCH_WRITER: volume
+      GRIDWATCH_LANDING_ROOT: /Volumes/gridwatch_prd/landing/raw
+      GRIDWATCH_RUN_ID: gha-backfill-${{ github.run_id }}
+      START: ${{ inputs.start }}
+      END: ${{ inputs.end }}
+      SOURCES: ${{ inputs.sources }}
+      CHUNK_DAYS: ${{ inputs.chunk_days }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+        with:
+          sync-args: --extra producer --no-dev
+      - run: >-
+          uv run --no-sync gridwatch-produce backfill
+          --sources "$SOURCES" --start "$START" --end "$END" --chunk-days "$CHUNK_DAYS"

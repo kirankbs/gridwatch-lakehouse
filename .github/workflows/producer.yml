@@ -1,0 +1,40 @@
+name: producer
+
+on:
+  schedule:
+    - cron: "*/15 * * * *" # grid
+    - cron: "7 * * * *" # weather; Open-Meteo forecasts update hourly
+  workflow_dispatch:
+    inputs:
+      sources:
+        description: comma-separated, grid and/or weather
+        default: grid,weather
+
+permissions:
+  contents: read
+
+concurrency:
+  group: producer-${{ github.event.schedule || inputs.sources }}
+  cancel-in-progress: false
+
+jobs:
+  produce:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    environment: producer
+    env:
+      DATABRICKS_HOST: ${{ vars.DATABRICKS_HOST }}
+      DATABRICKS_CLIENT_ID: ${{ vars.DATABRICKS_CLIENT_ID }}
+      DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
+      GRIDWATCH_WRITER: volume
+      GRIDWATCH_LANDING_ROOT: /Volumes/gridwatch_prd/landing/raw
+      GRIDWATCH_RUN_ID: gha-${{ github.run_id }}-${{ github.run_attempt }}
+      SOURCES: ${{ inputs.sources || (github.event.schedule == '7 * * * *' && 'weather' || 'grid') }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+        with:
+          sync-args: --extra producer --no-dev
+      - run: uv run --no-sync gridwatch-produce incremental --sources "$SOURCES"

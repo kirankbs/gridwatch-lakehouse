@@ -1,0 +1,69 @@
+bundle:
+  name: gridwatch
+  databricks_cli_version: ">= 1.33.0, < 2.0.0"
+
+include:
+  - resources/**/*.yml
+
+variables:
+  catalog:
+    description: Unity Catalog catalog for the target; created by infra/bootstrap, governed by infra/terraform.
+  warehouse_id:
+    description: SQL warehouse for SQL tasks, alerts and Genie.
+    lookup:
+      warehouse: Serverless Starter Warehouse
+  deployer_sp:
+    description: Application id of the service principal stg/prd deploy and run as.
+    default: ""
+  alert_email:
+    description: Where job and pipeline failures go. Supplied by CI, never committed.
+    default: ""
+
+presets:
+  tags:
+    project: gridwatch
+
+targets:
+  dev:
+    mode: development
+    default: true
+    variables:
+      catalog: gridwatch_dev
+      alert_email: ${workspace.current_user.userName}
+
+  stg:
+    mode: production
+    variables:
+      catalog: gridwatch_stg
+    # Deployed only by CI as the deployer SP; one copy per target.
+    workspace:
+      root_path: /Workspace/Users/${var.deployer_sp}/.bundle/${bundle.name}/${bundle.target}
+    run_as:
+      service_principal_name: ${var.deployer_sp}
+    presets:
+      trigger_pause_status: PAUSED
+      tags:
+        env: stg
+    permissions:
+      - service_principal_name: ${var.deployer_sp}
+        level: CAN_MANAGE
+      - group_name: gridwatch-engineers
+        level: CAN_MANAGE
+
+  prd:
+    mode: production
+    variables:
+      catalog: gridwatch_prd
+    # Deployed only by CI as the deployer SP; one copy per target.
+    workspace:
+      root_path: /Workspace/Users/${var.deployer_sp}/.bundle/${bundle.name}/${bundle.target}
+    run_as:
+      service_principal_name: ${var.deployer_sp}
+    presets:
+      tags:
+        env: prd
+    permissions:
+      - service_principal_name: ${var.deployer_sp}
+        level: CAN_MANAGE
+      - group_name: gridwatch-engineers
+        level: CAN_VIEW
